@@ -327,3 +327,18 @@ test('타임라인 부탁: 안 읽은 화만, 10화씩', async () => {
   assert.equal(timelinePrompt({ work: '작품', eps, timeline: '# 타임라인 (13화까지)' }), null);
   assert.equal(timelinePrompt({ work: '작품', eps: [{ num: 1, title: '', text: '  ', note: '' }] }), null);
 });
+
+test('타임라인을 Claude 부탁에 넣기: 이번 화 뒤 줄은 뺀다', async () => {
+  const { timelineBrief, buildPrompt } = await import('../logic.js');
+  const tl = '# 타임라인 (3화까지)\n\n| 언제 (이야기 속 시점) | 일어난 일 | 화 |\n|---|---|---|\n| 전생 | 합격 | 1 |\n| 여름 끝 | 빙의 | 1, 2 |\n| 칠 년 뒤 | 각성 | 3 |\n| 원작 결말 | 마왕 죽음 |  |\n|  |  |  |\n';
+  const b = timelineBrief(tl, 2);
+  assert.match(b, /합격/); assert.match(b, /빙의/); assert.match(b, /마왕 죽음/);
+  assert.ok(!b.includes('각성'));
+  assert.match(timelineBrief(tl), /각성/);
+  assert.equal(timelineBrief(''), '');
+  const base = { concept: '', request: '고쳐줘', extra: '', work: 'w', episode: '2화', memo: '', text: '본문' };
+  const p = buildPrompt({ ...base, timeline: b });
+  assert.match(p, /\[타임라인 \(이야기 속 시간 순서\)\]\n\| 언제/);
+  assert.match(p, /타임라인에 더할 것/);
+  assert.ok(!buildPrompt(base).includes('[타임라인'));
+});

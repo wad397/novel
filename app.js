@@ -1,7 +1,7 @@
 import * as drive from './drive.js';
 import {
   episodeFileName, parseEpisodeName, nextEpisodeNumber, conflictFileName,
-  episodeNoteName, parseNoteName, WORK_TEMPLATE, addSeedScene, castTemplate, CAST_CARD, takeCast, cardRange, castCards, addRelations, castRelations, cardPhoto, setCardPhoto, isPhotoLine, episodeTemplate, parseDoc, formatDoc, tidyNote, pastNotes, summaryPrompt, TIMELINE_TEMPLATE, timelinePrompt, castBrief,
+  episodeNoteName, parseNoteName, WORK_TEMPLATE, addSeedScene, castTemplate, CAST_CARD, takeCast, cardRange, castCards, addRelations, castRelations, cardPhoto, setCardPhoto, isPhotoLine, episodeTemplate, parseDoc, formatDoc, tidyNote, pastNotes, summaryPrompt, TIMELINE_TEMPLATE, timelinePrompt, timelineBrief, castBrief,
   countText, assist, diff, extractRevision, buildPrompt, isConflict, sanitizeTitle, isConflictCopy, exportText,
 } from './logic.js';
 
@@ -366,7 +366,8 @@ async function showEditor(folderId, fileId, card = null) {
   const epNum = parseEpisodeName(meta.name)?.num;
   const noteFile = epNum ? siblings.find((f) => f.name === episodeNoteName(epNum)) : null;
   const castFile = siblings.find((f) => f.name === CAST && f.id !== fileId);
-  const [memo, note, cast] = await Promise.all([memoFile, noteFile, castFile].map((f) => (f ? drive.readText(f.id) : null)));
+  const timelineFile = siblings.find((f) => f.name === TIMELINE && f.id !== fileId);
+  const [memo, note, cast, timeline] = await Promise.all([memoFile, noteFile, castFile, timelineFile].map((f) => (f ? drive.readText(f.id) : null)));
   // 비어 있는 작품 설정을 열면 양식을 채워서 보여 준다. 고치기 전에는 저장하지 않는다.
   // 예전 작품 설정에는 "처음 떠올린 장면" 칸을 끼워서 보여 준다. 이것도 고치기 전에는 저장하지 않는다.
   let text = meta.name === SETTINGS ? (remote ? addSeedScene(remote) : WORK_TEMPLATE) : meta.name === CAST ? addRelations(remote) : remote, dirty = false;
@@ -410,7 +411,7 @@ async function showEditor(folderId, fileId, card = null) {
     </div>`;
   const ta = $app.querySelector('#text');
   ta.value = text;
-  editing = { folderId, fileId, name: meta.name, modifiedTime: meta.modifiedTime, base: remote, dirty, timer: null, saving: false, pending: false, ta, lastCount: null, work: folder.name, memo: memo ?? '', cast: cast ?? '', note: note ?? '', noteId: noteFile?.id };
+  editing = { folderId, fileId, name: meta.name, modifiedTime: meta.modifiedTime, base: remote, dirty, timer: null, saving: false, pending: false, ta, lastCount: null, work: folder.name, memo: memo ?? '', cast: cast ?? '', timeline: timelineBrief(timeline ?? '', epNum ?? Infinity), note: note ?? '', noteId: noteFile?.id };
   // 지난 화 설정은 미리 읽어 둔다. 복사 버튼을 누른 뒤에 읽으면 휴대폰에서 클립보드 복사가 막힐 수 있다.
   const isSummary = meta.name === SUMMARY;
   const summaryFile = siblings.find((f) => f.name === SUMMARY && f.id !== fileId);
@@ -813,7 +814,7 @@ function setupAi() {
     const ep = parseEpisodeName(editing.name);
     const text = buildPrompt({
       concept: aiSettings.concept, request: PRESETS[af.preset.value], extra: af.extra.value, work: editing.work,
-      episode: ep ? `${ep.num}화 ${ep.title}` : displayName(editing.name), memo: editing.memo, cast: editing.cast, note: editing.note, text: editing.ta.value,
+      episode: ep ? `${ep.num}화 ${ep.title}` : displayName(editing.name), memo: editing.memo, cast: editing.cast, timeline: editing.timeline, note: editing.note, text: editing.ta.value,
       past: af.past.checked ? await editing.past : '',
     });
     done.textContent = (await copyText(text, $ask))
