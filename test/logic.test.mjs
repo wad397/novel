@@ -310,3 +310,20 @@ test('인물 사진 줄 넣기·바꾸기·빼기', async () => {
   assert.deepEqual(castCards(parseDoc(t2)).map((c) => c.title), ['서윤', '닉스']);
   assert.equal(setCardPhoto(t2, 1, null), t0);
 });
+
+test('타임라인 부탁: 안 읽은 화만, 10화씩', async () => {
+  const { timelinePrompt, timelineUpto, TIMELINE_TEMPLATE } = await import('../logic.js');
+  assert.equal(timelineUpto(TIMELINE_TEMPLATE), 0);
+  const eps = Array.from({ length: 13 }, (_, i) => ({ num: i + 1, title: `제목${i + 1}`, text: `본문${i + 1}`, note: '' }));
+  eps[1].note = '# 2화 설정\n\n| 항목 | 내용 |\n|---|---|\n| 이번 화에서 일어날 일 | 첫 만남 |\n';
+  const p = timelinePrompt({ work: '작품', eps });
+  assert.match(p, /1~10화 원고/);
+  assert.match(p, /# 타임라인 \(10화까지\)/);
+  assert.match(p, /이번 화에서 일어날 일: 첫 만남/);
+  assert.ok(!p.includes('본문11'));
+  const p2 = timelinePrompt({ work: '작품', eps, timeline: '# 타임라인 (10화까지)\n' });
+  assert.match(p2, /11~13화/);
+  assert.ok(!p2.includes('본문10'));
+  assert.equal(timelinePrompt({ work: '작품', eps, timeline: '# 타임라인 (13화까지)' }), null);
+  assert.equal(timelinePrompt({ work: '작품', eps: [{ num: 1, title: '', text: '  ', note: '' }] }), null);
+});

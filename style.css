@@ -59,15 +59,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .episodes .no { color: var(--caption); font-variant-numeric: tabular-nums; font-size: .9rem; }
 .ep-title { font: 1.1rem/1.5 var(--text); min-width: 0; overflow-wrap: anywhere; }
 /* 작품 자료: awesome-design-md의 notion 스타일 — 옅은 색 카드, 둥근 모서리, 굵은 산세리프 제목 */
-:root { --tint-1: #f1e6dc; --tint-2: #e5e2ec; --tint-3: #dfe8e0; --tag-1: #7a4a24; --tag-2: #4a3d6b; --tag-3: #2f5e3b; --hover: rgb(36 39 43 / .06); }
+:root { --tint-1: #f1e6dc; --tint-2: #e5e2ec; --tint-3: #dfe8e0; --tag-1: #7a4a24; --tag-2: #4a3d6b; --tag-3: #2f5e3b; --tint-4: #dde6ee; --tag-4: #2d5170; --hover: rgb(36 39 43 / .06); }
 @media (prefers-color-scheme: dark) {
-  :root { --tint-1: #3a2b20; --tint-2: #2e2a3d; --tint-3: #22332a; --tag-1: #f3b98a; --tag-2: #d6b6f6; --tag-3: #8fdca5; --hover: rgba(255, 255, 255, .08); }
+  :root { --tint-1: #3a2b20; --tint-2: #2e2a3d; --tint-3: #22332a; --tag-1: #f3b98a; --tag-2: #d6b6f6; --tag-3: #8fdca5; --tint-4: #1f2d3a; --tag-4: #9cc7ee; --hover: rgba(255, 255, 255, .08); }
 }
-.shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 46rem; margin: 0 0 48px; }
+.shelf { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; max-width: 46rem; margin: 0 0 48px; }
 .shelf a { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px 20px 22px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--tag) 12%, transparent); color: var(--ink); text-decoration: none; transition: transform .15s ease, box-shadow .15s ease; }
-.shelf a:nth-child(1) { background: var(--tint-1); --tag: var(--tag-1); }
-.shelf a:nth-child(2) { background: var(--tint-2); --tag: var(--tag-2); }
-.shelf a:nth-child(3) { background: var(--tint-3); --tag: var(--tag-3); }
+.shelf .s-memo { background: var(--tint-1); --tag: var(--tag-1); }
+.shelf .s-cast { background: var(--tint-2); --tag: var(--tag-2); }
+.shelf .s-ai { background: var(--tint-3); --tag: var(--tag-3); }
+.shelf .s-time { background: var(--tint-4); --tag: var(--tag-4); }
+.shelf .s-all { grid-column: 1 / -1; background: var(--sheet); box-shadow: var(--hang); --tag: var(--ink); }
 .shelf a:hover { transform: translateY(-2px); box-shadow: rgba(15, 15, 15, .12) 0 12px 24px -10px; }
 .shelf a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .shelf i { align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--tag) 12%, transparent); color: var(--tag); font: 600 .75rem/1.4 var(--sign); font-style: normal; }
@@ -295,4 +297,50 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .page-head.with-cover { grid-template-columns: 5.5rem minmax(0, 1fr); column-gap: 18px; }
   .page-head.with-cover > .portrait { max-width: none; }
   .page-head.with-cover .portrait figcaption { flex-direction: column; gap: 0; }
+}
+
+/* 한눈에 보기 */
+.ov-stats { margin: -4px 0 10px; color: var(--caption); font: .9rem/1.5 var(--sign); }
+.ov { max-width: 46rem; }
+.ov-sec { margin: 0 0 44px; padding: 28px 30px 30px; background: var(--sheet); border-radius: 4px; box-shadow: var(--hang); scroll-margin-top: 16px; }
+.ov-sec > h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 16px; font: 500 1.35rem/1.4 var(--text); }
+.ov-tool { display: inline-flex; gap: 12px; margin-left: auto; }
+.ov-tool .link { font: .82rem/1.3 var(--sign); }
+.ov-doc { font-size: .95rem; line-height: 1.75; }
+.ov-doc h4 { margin: 1.4em 0 .4em; font: 600 .95rem/1.4 var(--sign); }
+.ov-doc h4:first-child { margin-top: 0; }
+.ov-doc dl { margin: 0; display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr; gap: 4px 16px; }
+.ov-doc dt { color: var(--caption); font: .82rem/1.75 var(--sign); }
+.ov-doc dd { margin: 0; }
+.ov-doc dd.li { grid-column: 1 / -1; padding-left: 1em; text-indent: -1em; }
+.ov-doc dd.li::before { content: "· "; color: var(--caption); }
+.ov-doc dl.card { display: block; margin: 0 0 12px; }
+.ov-table { overflow-x: auto; border: 1px solid var(--soft); border-radius: 8px; }
+.ov-table table { width: 100%; border-collapse: collapse; font-size: .92rem; line-height: 1.6; }
+.ov-table th, .ov-table td { padding: 8px 12px; border-bottom: 1px solid var(--soft); text-align: left; vertical-align: top; }
+.ov-table th { color: var(--caption); font: 500 .8rem/1.4 var(--sign); background: color-mix(in srgb, var(--soft) 50%, transparent); }
+.ov-table td:first-child { white-space: nowrap; color: var(--caption); }
+.ov-table tr:last-child td { border-bottom: 0; }
+.ov-cast { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 16px; }
+.ov-cast a { display: flex; flex-direction: column; gap: 4px; color: var(--ink); text-decoration: none; }
+.ov-cast b { font: 500 .95rem/1.4 var(--sign); }
+.ov-cast small { color: var(--caption); font: .78rem/1.4 var(--sign); }
+.ov-face { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 4; padding: 4px; border: 1px solid var(--edge); border-radius: 2px; background: var(--wall); margin-bottom: 4px; }
+.ov-face img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: cover; }
+.ov-face i { font: 1.6rem/1 var(--text); font-style: normal; color: var(--caption); }
+.ov-cast a:hover .ov-face { border-color: var(--caption); }
+.ov-ep { padding: 18px 0; border-top: 1px solid var(--soft); }
+.ov-ep:first-of-type { border-top: 0; padding-top: 0; }
+.ov-ep h3 { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; font: 500 1.1rem/1.4 var(--text); }
+.ov-ep h3 .no { color: var(--caption); font: .85rem var(--sign); font-variant-numeric: tabular-nums; }
+.ov-ep h3 small { color: var(--caption); font: .8rem var(--sign); }
+.ov-ep details { margin-top: 10px; }
+.ov-ep summary { cursor: pointer; color: var(--caption); font: .85rem/1.6 var(--sign); }
+.ov-text { margin-top: 12px; padding: 18px 20px; background: var(--wall); border-radius: 4px; font: 1rem/1.95 var(--text); word-break: keep-all; max-height: 32rem; overflow-y: auto; }
+.ov-text p { margin: 0 0 .9em; }
+@media (max-width: 639px) {
+  .ov-sec { padding: 20px 18px 22px; margin-bottom: 24px; }
+  .ov-doc dl { grid-template-columns: 1fr; gap: 0; }
+  .ov-doc dt { margin-top: 8px; }
+  .ov-cast { grid-template-columns: repeat(3, 1fr); gap: 10px; }
 }

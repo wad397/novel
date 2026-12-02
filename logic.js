@@ -435,6 +435,38 @@ export function summaryPrompt({ work, memo, summary = '', notes, recent = 10 }) 
   ].filter(Boolean).join('\n\n');
 }
 
+// 타임라인: 이야기 속 시간 순서. 첫 줄 "# 타임라인 (N화까지)"로 몇 화까지 읽었는지 적는다.
+export const TIMELINE_TEMPLATE = `# 타임라인 (0화까지)
+
+이야기 속 시간 순서예요. "Claude에게 타임라인 정리 부탁 복사"로 회차를 읽혀서 채우고, 직접 고쳐도 돼요.
+
+| 언제 (이야기 속 시점) | 일어난 일 | 화 |
+|---|---|---|
+|  |  |  |
+`;
+export const timelineUpto = (s) => Number(/^#\s*타임라인\s*\((\d+)\s*화까지\)/m.exec(s)?.[1] ?? 0);
+
+// 타임라인에 아직 안 넣은 화를 한 번에 per화까지 Claude에게 읽히는 글. 넣을 화가 없으면 null.
+// eps: [{ num, title, text, note }] (회차 순서)
+export function timelinePrompt({ work, memo = '', cast = '', timeline = '', eps, per = 10 }) {
+  const done = timelineUpto(timeline);
+  const add = eps.filter((e) => e.num > done && e.text.trim()).slice(0, per);
+  if (!add.length) return null;
+  const upto = add[add.length - 1].num;
+  return [
+    `[요청]\n웹소설 「${work}」의 ${add[0].num}~${upto}화 원고를 읽고 타임라인에 더해줘. 뒤 화를 쓸 때 시간 순서가 어긋나지 않게 하려는 거야.\n`
+      + '- 이야기 속 시간 순서로 줄을 놓아. 회상, 전생, 원작 속 미래처럼 글에 나온 순서와 다른 일도 그 일이 일어난 때에 놓아.\n'
+      + '- "언제"는 인물 나이, 계절, "1화 기준 칠 년 뒤"처럼 이야기 안에서 알 수 있는 말로 써. 모르면 "확실하지 않음"이라고 써.\n'
+      + '- "일어난 일"은 한 줄로, 나중에도 지켜야 할 사건과 사실만. "화"에는 그 일이 나온 화를 적어.\n'
+      + '- 지금 타임라인의 줄은 지우지 말고 그대로 두고, 새 줄만 알맞은 자리에 끼워 넣어. 앞뒤가 안 맞는 곳이 보이면 표 밖에 따로 알려줘.\n'
+      + `- 답은 \`\`\`수정본 블록 하나에 담고, 첫 줄은 정확히 "# 타임라인 (${upto}화까지)"로, 그 아래는 "| 언제 (이야기 속 시점) | 일어난 일 | 화 |" 표로 써줘.`,
+    `[작품 설정]\n${memo.trim() || '(없음)'}`,
+    cast.trim() && `[인물 설정]\n${cast.trim()}`,
+    `[지금 타임라인]\n${timeline.trim() || '(비어 있음)'}`,
+    ...add.map((e) => `[${e.num}화${e.title ? ` ${e.title}` : ''}]\n${e.note ? `(회차 설정)\n${noteBrief(e.num, e.note, true).replace(/^\d+화\n/, '')}\n\n(본문)\n` : ''}${e.text.trim()}`),
+  ].filter(Boolean).join('\n\n');
+}
+
 // Claude에게 보낼 질문 한 덩어리
 export function buildPrompt({ concept, request, extra, work, episode, memo, cast = '', past = '', note = '', text }) {
   const people = castBrief(cast);

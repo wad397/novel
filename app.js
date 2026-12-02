@@ -1,7 +1,7 @@
 import * as drive from './drive.js';
 import {
   episodeFileName, parseEpisodeName, nextEpisodeNumber, conflictFileName,
-  episodeNoteName, parseNoteName, WORK_TEMPLATE, addSeedScene, castTemplate, CAST_CARD, takeCast, cardRange, castCards, addRelations, castRelations, cardPhoto, setCardPhoto, isPhotoLine, episodeTemplate, parseDoc, formatDoc, tidyNote, pastNotes, summaryPrompt,
+  episodeNoteName, parseNoteName, WORK_TEMPLATE, addSeedScene, castTemplate, CAST_CARD, takeCast, cardRange, castCards, addRelations, castRelations, cardPhoto, setCardPhoto, isPhotoLine, episodeTemplate, parseDoc, formatDoc, tidyNote, pastNotes, summaryPrompt, TIMELINE_TEMPLATE, timelinePrompt, castBrief,
   countText, assist, diff, extractRevision, buildPrompt, isConflict, sanitizeTitle, isConflictCopy, exportText,
 } from './logic.js';
 
@@ -11,7 +11,8 @@ const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const ROOT_NAME = '내소설';
 const SETTINGS = '설정.md';
 const SUMMARY = '요약.md';
-const CAST = '인물.md'
+const CAST = '인물.md';
+const TIMELINE = '타임라인.md';
 const COVER = '표지.jpg';
 const SAVE_DELAY = 2000;
 const UNITS = { chars: ['글자 수', '자'], words: ['단어 수', '단어'], sentences: ['문장 수', '문장'], bytes: ['용량', '바이트'] };
@@ -52,7 +53,7 @@ const countSettings = loadSettings(COUNT_KEY, COUNT_DEFAULT);
 const inputSettings = loadSettings(INPUT_KEY, INPUT_DEFAULT);
 const AI_KEY = 'ai-settings';
 const aiSettings = loadSettings(AI_KEY, { concept: '', project: '' });
-const displayName = (name) => (name === SETTINGS ? '설정 메모' : name === SUMMARY ? '오래된 화 요약' : name === CAST ? '인물 설정' : parseNoteName(name) ? `${parseNoteName(name)}화 설정` : parseEpisodeName(name)?.title ?? name.replace(/\.md$/, ''));
+const displayName = (name) => (name === SETTINGS ? '설정 메모' : name === SUMMARY ? '오래된 화 요약' : name === CAST ? '인물 설정' : name === TIMELINE ? '타임라인' : parseNoteName(name) ? `${parseNoteName(name)}화 설정` : parseEpisodeName(name)?.title ?? name.replace(/\.md$/, ''));
 
 // ---------- 로그인 ----------
 // 구글 접근 권한(토큰)은 한 번에 1시간까지만 받을 수 있다. 서버 없이 쓰는 앱이라
@@ -122,6 +123,7 @@ async function route() {
     if (kind === 'n') await showNovel(a);
     else if (kind === 'e') await showEditor(a, b, c === undefined ? null : Number(c));
     else if (kind === 'p') await showCast(a, b);
+    else if (kind === 'o') await showOverview(a);
     else if (kind === 'r') await showRelations(a, b, c === undefined ? null : Number(c));
     else await showNovels();
   } catch (e) { failed(e, route); }
@@ -158,9 +160,10 @@ async function showNovel(folderId) {
   const settings = md.find((f) => f.name === SETTINGS);
   const summaryFile = md.find((f) => f.name === SUMMARY);
   const castFile = md.find((f) => f.name === CAST);
+  const timelineFile = md.find((f) => f.name === TIMELINE);
   let coverId = files.find((f) => f.name === COVER)?.id ?? null;
   const copies = md.filter((f) => isConflictCopy(f.name));
-  const episodes = md.filter((f) => f !== settings && f !== summaryFile && f !== castFile && !parseNoteName(f.name)).sort((x, y) =>
+  const episodes = md.filter((f) => f !== settings && f !== summaryFile && f !== castFile && f !== timelineFile && !parseNoteName(f.name)).sort((x, y) =>
     (parseEpisodeName(x.name)?.num ?? Infinity) - (parseEpisodeName(y.name)?.num ?? Infinity) || x.name.replace(/\.md$/, '').localeCompare(y.name.replace(/\.md$/, ''), 'ko'));
   const row = (f) => {
     const ep = parseEpisodeName(f.name);
@@ -169,9 +172,11 @@ async function showNovel(folderId) {
   $app.innerHTML = `
     <header class="page-head with-cover">${frameHtml('표지')}<a href="#/" class="place">작품</a><h1>${esc(folder.name)}</h1><p class="head-tools">${EXPORT_BUTTONS}<button class="link" id="tidy-notes">회차 설정 한 번에 정리</button>${copies.length ? `<button class="link danger" id="trash-copies">충돌 사본 ${copies.length}개 지우기</button>` : ''}<button class="link open-settings">설정</button><button class="link danger" id="delete-work">작품 휴지통으로</button></p></header>
     <nav class="shelf" aria-label="작품 자료">
-      ${settings ? `<a href="#/e/${folderId}/${settings.id}"><i>작품</i><b>설정 메모</b><small>작품 정보, 세계관, 떠올린 장면</small></a>` : ''}
-      <a href="${castFile ? `#/p/${folderId}/${castFile.id}` : '#'}" id="cast-link"><i>인물</i><b>인물 설정</b><small>생김새부터 아는 것까지 인물마다</small></a>
-      <a href="${summaryFile ? `#/e/${folderId}/${summaryFile.id}` : '#'}" id="summary-link"><i>Claude</i><b>오래된 화 요약</b><small>최근 10화 앞을 Claude가 줄여 둔 것</small></a>
+      <a href="#/o/${folderId}" class="s-all"><i>한눈에</i><b>한눈에 보기</b><small>지금까지 쓴 회차와 설정을 한 화면에 모아 읽어요</small></a>
+      ${settings ? `<a class="s-memo" href="#/e/${folderId}/${settings.id}"><i>작품</i><b>설정 메모</b><small>작품 정보, 세계관, 떠올린 장면</small></a>` : ''}
+      <a href="${castFile ? `#/p/${folderId}/${castFile.id}` : '#'}" id="cast-link" class="s-cast"><i>인물</i><b>인물 설정</b><small>생김새부터 아는 것까지 인물마다</small></a>
+      <a href="${summaryFile ? `#/e/${folderId}/${summaryFile.id}` : '#'}" id="summary-link" class="s-ai"><i>Claude</i><b>오래된 화 요약</b><small>최근 10화 앞을 Claude가 줄여 둔 것</small></a>
+      <a href="${timelineFile ? `#/e/${folderId}/${timelineFile.id}` : '#'}" id="timeline-link" class="s-time"><i>Claude</i><b>타임라인</b><small>이야기 속 시간 순서, 회차를 읽혀서 정리</small></a>
     </nav>
     <p class="list-label">회차 · ${episodes.filter((f) => parseEpisodeName(f.name)).length}</p>
     <ol class="episodes">${episodes.map(row).join('') || '<li class="empty">아직 회차가 없어요. 첫 회차를 만들어 보세요.</li>'}</ol>
@@ -204,6 +209,13 @@ async function showNovel(folderId) {
       if (taken) await drive.updateText(settings.id, taken.memo);
       location.hash = `#/p/${folderId}/${f.id}`;
     } catch (e) { e.status === 401 ? needLogin() : alert(`인물 설정을 만들지 못했어요. ${e.message}`); }
+  };
+  if (!timelineFile) $app.querySelector('#timeline-link').onclick = async (ev) => {
+    ev.preventDefault();
+    try {
+      const f = await drive.createText(TIMELINE, folderId, TIMELINE_TEMPLATE);
+      location.hash = `#/e/${folderId}/${f.id}`;
+    } catch (e) { e.status === 401 ? needLogin() : alert(`타임라인 파일을 만들지 못했어요. ${e.message}`); }
   };
   if (!summaryFile) $app.querySelector('#summary-link').onclick = async (ev) => {
     ev.preventDefault();
@@ -366,7 +378,7 @@ async function showEditor(folderId, fileId, card = null) {
   } else store.del(fileId);
 
   const isEpisode = !!epNum;
-  const isForm = meta.name === SETTINGS || meta.name === CAST || !!parseNoteName(meta.name);
+  const isForm = meta.name === SETTINGS || meta.name === CAST || meta.name === TIMELINE || !!parseNoteName(meta.name);
   if (meta.name !== CAST) card = null;
   const cardTitle = card === null ? null : castCards(parseDoc(text))[card]?.title ?? '없는 인물';
   const memoPart = memoFile ? `<p class="memo-head"><span>${isEpisode ? '작품 설정' : '설정 메모'}</span><a href="#/e/${folderId}/${memoFile.id}">고치기</a></p>${memoHtml(memo)}` : '';
@@ -381,6 +393,7 @@ async function showEditor(folderId, fileId, card = null) {
           <p class="status" id="status"></p>
           <p class="tools">${isEpisode ? '<button id="rename" class="link">제목 바꾸기</button><button id="delete" class="link">휴지통으로</button>' + EXPORT_BUTTONS : isConflictCopy(meta.name) ? '<button id="delete" class="link">휴지통으로</button>' : ''}${card !== null ? `<a class="link" href="#/r/${folderId}/${fileId}/${card}">관계도 보기</a><button id="del-card" class="link danger">이 인물 지우기</button>` : isForm ? '<button id="raw" class="link">글자로 고치기</button>' : ''}<button class="link open-settings">설정</button></p>
           ${meta.name === SUMMARY ? '<p class="ai-tools"><button type="button" id="ask-summary">Claude에게 요약 부탁 복사</button></p><p class="quiet" id="summary-msg" aria-live="polite">새 화가 쌓이면 다시 눌러 주세요. 요약 안 된 화만 더해서 부탁해요.</p>' : ''}
+          ${meta.name === TIMELINE ? '<p class="ai-tools"><button type="button" id="ask-timeline">Claude에게 타임라인 정리 부탁 복사</button></p><p class="quiet" id="timeline-msg" aria-live="polite">아직 안 읽힌 화를 10화씩 보내요. 다 넣을 때까지 여러 번 눌러 주세요.</p>' : ''}
           <p class="ai-tools"><button type="button" class="open-ask">Claude에게 묻기</button><button type="button" class="open-apply">수정본 반영</button></p>
           <p class="no" id="no"></p>
         </div>
@@ -419,6 +432,7 @@ async function showEditor(folderId, fileId, card = null) {
         : '복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.';
     };
   }
+  if (meta.name === TIMELINE) setupTimeline(folder, siblings, memo ?? '', cast ?? '');
   renderHead();
   setStatus(dirty ? 'typing' : 'saved');
   if (dirty) save();
@@ -487,6 +501,90 @@ async function showEditor(folderId, fileId, card = null) {
   };
   $app.querySelector('#rename')?.addEventListener('click', renameEpisode);
   $app.querySelector('#delete')?.addEventListener('click', deleteEpisode);
+}
+
+// 타임라인 부탁 버튼. 회차는 미리 읽어 둔다(누른 뒤 읽으면 휴대폰에서 클립보드 복사가 막힐 수 있다).
+function setupTimeline(folder, siblings, memo, cast) {
+  const ta = editing.ta, btn = $app.querySelector('#ask-timeline'), msg = $app.querySelector('#timeline-msg');
+  const epsP = readEpisodes(siblings).catch(() => null);
+  btn.onclick = async () => {
+    const eps = await epsP;
+    if (!eps) { msg.textContent = '회차를 읽지 못했어요. 새로 고침해 주세요.'; return; }
+    const p = timelinePrompt({ work: folder.name, memo, cast: castBrief(cast), timeline: ta.value, eps });
+    if (p === null) { msg.textContent = '타임라인에 넣을 새 화가 없어요. 회차를 더 쓰면 다시 눌러 주세요.'; return; }
+    msg.textContent = (await copyText(p, $app))
+      ? '복사했어요. Claude에 붙여 넣어 보내고, 받은 답 전체를 "수정본 반영"에 붙여 넣으세요.'
+      : '복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.';
+  };
+}
+
+// 작품 폴더의 회차 본문과 회차 설정을 모두 읽는다: [{ num, title, text, note, id, noteId }] (회차 순서, 충돌 사본 빼고)
+// shortcut: 한꺼번에 읽는다, 회차가 수백 개라 드라이브가 느려지면 나눠 읽는다
+async function readEpisodes(files) {
+  const eps = files.map((f) => ({ f, ep: parseEpisodeName(f.name) })).filter((x) => x.ep && !isConflictCopy(x.f.name)).sort((a, b) => a.ep.num - b.ep.num);
+  const notes = new Map(files.filter((f) => parseNoteName(f.name)).map((f) => [parseNoteName(f.name), f]));
+  return Promise.all(eps.map(async ({ f, ep }) => {
+    const nf = notes.get(ep.num);
+    const [text, note] = await Promise.all([drive.readText(f.id), nf ? drive.readText(nf.id) : '']);
+    return { num: ep.num, title: ep.title, text, note, id: f.id, noteId: nf?.id };
+  }));
+}
+
+// 한눈에 보기: 작품 설정, 인물, 타임라인, 요약, 회차(설정과 본문)를 한 화면에 읽기 전용으로
+async function showOverview(folderId) {
+  $app.innerHTML = LOADING;
+  const [folder, files] = await Promise.all([drive.getMeta(folderId), drive.listChildren(folderId)]);
+  const find = (name) => files.find((f) => f.name === name);
+  const read = (f) => (f ? drive.readText(f.id) : Promise.resolve(''));
+  const [memo, cast, timeline, summary, eps] = await Promise.all([read(find(SETTINGS)), read(find(CAST)), read(find(TIMELINE)), read(find(SUMMARY)), readEpisodes(files)]);
+  const castDoc = parseDoc(cast), cards = castCards(castDoc);
+  const total = eps.reduce((n, e) => n + countText(e.text), 0);
+  const open = (f, label) => (f ? `<a class="link" href="#/e/${folderId}/${f.id}">${label}</a>` : '');
+  const section = (id, title, tool, body) => `<section class="ov-sec" id="ov-${id}"><h2>${title}${tool ? `<span class="ov-tool">${tool}</span>` : ''}</h2>${body}</section>`;
+  // 빈칸, 안내 글, 맨 위 "# " 제목, 끝 장면 메모의 화 번호만 있는 줄("1 | ")은 빼고 보여 준다
+  const brief = (text) => {
+    const kept = parseDoc(castBrief(text)).filter((b) => !/^#\s/.test(b.head ?? '')).map((b) => (b.cols?.[0] === '화' ? { ...b, rows: b.rows.filter((r) => r.slice(1).some(Boolean)) } : b)).filter((b) => !b.rows || b.rows.length);
+    const t = kept.length ? castBrief(formatDoc(kept)) : '';
+    return t ? memoHtml(t) : '<p class="quiet">아직 비어 있어요.</p>';
+  };
+  const castFile = find(CAST);
+  $app.innerHTML = `
+    <header class="page-head"><a href="#/n/${folderId}" class="place">${esc(folder.name)}</a><h1>한눈에 보기</h1>
+      <p class="ov-stats">회차 ${eps.length}개 · 본문 ${total.toLocaleString()}자 · 인물 ${cards.length}명</p>
+      <nav class="head-tools" aria-label="바로 가기">${[['memo', '작품 설정'], ['cast', '인물'], ['time', '타임라인'], ['sum', '요약'], ['eps', '회차']].map(([k, t]) => `<button type="button" class="link" data-go="ov-${k}">${t}</button>`).join('')}</nav></header>
+    <div class="ov">
+      ${section('memo', '작품 설정', open(find(SETTINGS), '고치기'), `<div class="ov-doc">${brief(memo)}</div>`)}
+      ${section('cast', '인물', castFile ? `<a class="link" href="#/r/${folderId}/${castFile.id}">관계도</a>${open(castFile, '모두 고치기')}` : '', cards.length ? `<ul class="ov-cast">${cards.map((c, k) => `<li><a href="#/e/${folderId}/${castFile.id}/${k}"><span class="ov-face" data-photo="${cardPhoto(castDoc, k) ?? ''}"><img alt="" hidden><i>${esc([...c.title.trim()][0] ?? '')}</i></span><b>${esc(c.title)}</b><small>${esc(c.role)}</small></a></li>`).join('')}</ul>` : '<p class="quiet">아직 인물이 없어요.</p>')}
+      ${section('time', '타임라인', open(find(TIMELINE), '고치기'), timelineHtml(timeline))}
+      ${section('sum', '오래된 화 요약', open(find(SUMMARY), '고치기'), `<div class="ov-doc">${brief(summary)}</div>`)}
+      ${section('eps', '회차', '', eps.length ? eps.map((e) => `<article class="ov-ep">
+        <h3><span class="no">${String(e.num).padStart(3, '0')}</span>${esc(e.title)}<small>${countText(e.text).toLocaleString()}자</small><span class="ov-tool"><a class="link" href="#/e/${folderId}/${e.id}">본문</a>${e.noteId ? `<a class="link" href="#/e/${folderId}/${e.noteId}">설정</a>` : ''}</span></h3>
+        ${e.note.trim() ? `<div class="ov-doc">${noteHtml(e.note)}</div>` : ''}
+        <details><summary>본문 펼치기</summary><div class="ov-text">${e.text.trim() ? e.text.trim().split(/\n+/).map((l) => `<p>${esc(l)}</p>`).join('') : '<p class="quiet">아직 비어 있어요.</p>'}</div></details>
+      </article>`).join('') : '<p class="quiet">아직 회차가 없어요.</p>')}
+    </div>`;
+  document.title = `${folder.name} 한눈에 보기 - 집필`;
+  for (const b of $app.querySelectorAll('[data-go]')) b.onclick = () => document.getElementById(b.dataset.go).scrollIntoView({ behavior: 'smooth' }); // 주소 #는 화면 이동에 쓰여서 링크 대신
+  for (const el of $app.querySelectorAll('[data-photo]:not([data-photo=""])')) {
+    drive.readBlob(el.dataset.photo).then((b) => { const img = el.querySelector('img'); img.src = URL.createObjectURL(b); img.hidden = false; }).catch(() => {});
+  }
+}
+
+// 타임라인 표를 그대로 표로 (빈 줄은 뺀다)
+function timelineHtml(text) {
+  const t = parseDoc(text).find((b) => b.rows);
+  const rows = t ? t.rows.filter((r) => r.some(Boolean)) : [];
+  if (!rows.length) return '<p class="quiet">아직 비어 있어요. 타임라인 화면에서 Claude에게 정리를 부탁해 보세요.</p>';
+  return `<div class="ov-table"><table><thead><tr>${t.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+
+// 회차 설정을 짧게: 채운 칸과 목록만 (안내 문구, 빈칸, "몇 화"는 뺀다)
+function noteHtml(text) {
+  const items = parseDoc(tidyNote(text)).flatMap((b) => {
+    if (b.rows) return b.rows.filter((r) => r[0] !== '몇 화' && r.slice(1).some(Boolean)).map((r) => `<dt>${esc(r[0])}</dt><dd>${esc(r.slice(1).filter(Boolean).join(' / '))}</dd>`);
+    return b.text !== undefined ? b.text.split('\n').filter((l) => /^- \S/.test(l)).map((l) => `<dd class="li">${esc(l.slice(2))}</dd>`) : [];
+  });
+  return items.length ? `<dl>${items.join('')}</dl>` : '<p class="quiet">채운 설정이 없어요.</p>';
 }
 
 // 사진 액자 (인물 카드 사진, 작품 표지). 올릴 때 긴 변 1200px JPEG로 줄여서 작품 폴더에 넣는다.
